@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Parkside — The Grand Parking Club</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Fredoka:wght@500;600;700&display=swap');
+    :root {
+      --ink: #182b40; --muted: #738295; --cream: #fffaf0; --coral: #ed6b59;
+      --mint: #a9e3ce; --blue: #3472de; --gold: #f0c879; --shadow: 0 18px 42px #192c4628;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; background: #d7eff2; color: var(--ink); font-family: "DM Sans", sans-serif; }
+    #game { position: fixed; inset: 0; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .grain { pointer-events:none; position:fixed; inset:0; z-index:1; opacity:.12; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.23'/%3E%3C/svg%3E"); mix-blend-mode:soft-light; }
+    .hud { position:fixed; z-index:2; inset:0; pointer-events:none; padding:24px 30px; display:flex; flex-direction:column; justify-content:space-between; }
+    .topbar { display:flex; justify-content:space-between; align-items:flex-start; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand-icon { display:grid; place-items:center; width:44px; height:44px; border:1px solid #ffffff50; border-radius:15px; background:linear-gradient(145deg,#24405c,#14273b); box-shadow:var(--shadow); color:#f0c879; font-size:23px; transform:rotate(-5deg); }
+    .brand-name { font:700 22px Fredoka,sans-serif; letter-spacing:-.4px; color:#203650; }
+    .brand-tag { color:var(--muted); font-size:11px; font-weight:700; letter-spacing:1.4px; text-transform:uppercase; }
+    .mission { text-align:center; margin-top:1px; }
+    .mission-label { display:inline-block; padding:7px 12px; border-radius:100px; background:#fff9; backdrop-filter:blur(8px); color:#718198; font-size:10px; font-weight:800; letter-spacing:1.5px; }
+    .mission h1 { margin:8px 0 0; font:600 24px Fredoka,sans-serif; }
+    .mission h1 span { color:var(--blue); }
+    .right-stack { display:flex; gap:10px; align-items:center; }
+    .pill { min-width:105px; padding:10px 14px; border:1px solid #ffffffc9; border-radius:14px; background:#fffffff0; box-shadow:var(--shadow); backdrop-filter:blur(14px); text-align:center; }
+    .pill small { display:block; font-size:9px; font-weight:800; letter-spacing:1.3px; color:var(--muted); }
+    .pill strong { display:block; margin-top:3px; font:600 16px Fredoka,sans-serif; }
+    .gear-short { display:none; }
+    .status { color:#bf7147; }
+    .bottom { display:flex; justify-content:space-between; align-items:flex-end; }
+    .tips { display:flex; flex-direction:column; gap:8px; }
+    .tip { display:flex; align-items:center; gap:9px; width:max-content; max-width:42vw; padding:9px 13px; border:1px solid #fff9; border-radius:13px; background:#fffE; box-shadow:0 6px 20px #27334c0c; font-size:12px; font-weight:600; }
+    .tip b { color:var(--blue); }
+    .key { padding:2px 6px; border:1px solid #dfe5ee; border-radius:5px; background:#f7f9fc; font-size:10px; }
+    .controls { display:flex; align-items:flex-end; gap:14px; pointer-events:auto; }
+    .control-group { display:flex; gap:10px; align-items:flex-end; }
+    .drive-controls { display:flex; gap:9px; align-items:flex-end; }
+    button { font:inherit; border:0; cursor:pointer; color:var(--ink); touch-action:none; }
+    .wheel-wrap { display:flex; flex-direction:column; gap:6px; align-items:center; }
+    .wheel-label { font-size:9px; color:#65748b; font-weight:800; letter-spacing:1.5px; text-shadow:0 1px 5px white; }
+    .wheel { width:78px; height:78px; border:8px solid #243b55; border-radius:50%; background:linear-gradient(145deg,#ffffff,#dfe8ef); box-shadow:0 8px 20px #16253a30,inset 0 1px 3px #fff; position:relative; cursor:grab; transition:transform .08s linear; }
+    .wheel:before { content:""; position:absolute; top:4px; bottom:4px; left:50%; width:5px; transform:translateX(-50%); background:#243b55; border-radius:6px; }
+    .wheel:after { content:""; position:absolute; left:6px; right:6px; top:50%; height:5px; transform:translateY(-50%); background:#243b55; border-radius:6px; }
+    .wheel-hub { position:absolute; inset:23px; border:4px solid #243b55; border-radius:50%; background:linear-gradient(145deg,#f6d990,#d7ad59); z-index:1; }
+    .action { height:54px; min-width:82px; border:1px solid #ffffff30; border-radius:15px; padding:0 14px; font:700 13px Fredoka,sans-serif; box-shadow:0 9px 20px #16253a2c,inset 0 1px 0 #ffffff35; transition:transform .15s,filter .15s; }
+    .action:hover { transform:translateY(-2px); filter:brightness(1.03); }
+    .action:active { transform:translateY(1px) scale(.98); }
+    #start { color:white; background:var(--blue); }
+    #stop { color:white; background:var(--coral); }
+    #gear { color:#fff9e8; background:linear-gradient(145deg,#314a62,#172a3d); }
+    #park { color:#233b3b; background:linear-gradient(145deg,#f8dc9c,#e7bd69); }
+    #lives { color:#d75d55; letter-spacing:2px; }
+    .pedal-note { font-size:9px; font-weight:800; color:#65748b; letter-spacing:1.1px; text-align:center; margin-bottom:-3px; }
+    .overlay { position:fixed; z-index:5; inset:0; display:grid; place-items:center; background:#e9f4f4a8; backdrop-filter:blur(7px); transition:opacity .35s,visibility .35s; }
+    .overlay.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+    .card { width:min(440px,calc(100vw - 32px)); padding:34px 36px 30px; border:1px solid #ffffff; border-radius:28px; background:linear-gradient(155deg,#fffdf7,#f8f2e6); box-shadow:0 25px 80px #26375238; text-align:center; animation:pop .45s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes pop { from { opacity:0; transform:translateY(12px) scale(.97); } to { opacity:1; transform:none; } }
+    .card-emoji { font-size:45px; line-height:1.1; }
+    .eyebrow { margin-top:15px; color:var(--blue); font-size:10px; font-weight:800; letter-spacing:2px; }
+    .card h2 { margin:8px 0 10px; font:600 32px Fredoka,sans-serif; letter-spacing:-.4px; }
+    .card p { margin:0 auto 23px; max-width:340px; color:#718198; font-size:14px; line-height:1.65; }
+    .card .action { width:100%; height:52px; }
+    .toast { position:fixed; z-index:4; left:50%; top:95px; transform:translate(-50%,-12px); opacity:0; visibility:hidden; padding:11px 18px; border-radius:14px; background:#fff; box-shadow:var(--shadow); color:#cf4f43; font-size:13px; font-weight:800; transition:all .2s; pointer-events:none; white-space:nowrap; }
+    .toast.show { opacity:1; visibility:visible; transform:translate(-50%,0); }
+    .toast.warning { color:#9b392f; }
+    .parking-hint { position:fixed; z-index:2; left:50%; bottom:117px; transform:translateX(-50%); padding:7px 12px; border-radius:999px; background:#fffD; color:#607086; font-size:10px; font-weight:800; letter-spacing:1px; box-shadow:0 5px 16px #27334c16; pointer-events:none; }
+    @media(max-width:700px) {
+      .hud { padding:15px; }
+      .brand-icon { width:36px;height:36px;font-size:19px;border-radius:12px; }
+      .brand-name { font-size:19px; }
+      .brand-tag { font-size:9px; }
+      .mission { display:none; }
+      .pill { min-width:77px; padding:8px 9px; }
+      .pill strong { font-size:13px; }
+      .tips { display:none; }
+      .controls { width:100%; justify-content:flex-end; gap:7px; }
+      .control-group { gap:7px; }
+      .drive-controls { gap:6px; }
+      .wheel { width:66px;height:66px; }
+      .action { min-width:65px;height:46px;padding:0 9px;font-size:11px;border-radius:13px; }
+      .parking-hint { bottom:98px; }
+    }
+    @media(max-width:450px) {
+      .hud { padding:12px; }
+      .bottom { gap:5px; }
+      .wheel { width:58px;height:58px;border-width:6px; }
+      .wheel:before,.wheel:after { width:4px; height:4px; }
+      .wheel-hub { inset:18px; }
+      .action { min-width:52px;padding:0 6px;font-size:10px; }
+      .parking-hint { bottom:91px; }
+      .right-stack { gap:3px; }
+      .pill { min-width:46px; padding:6px 3px; }
+      .pill small { font-size:6px; letter-spacing:0; white-space:nowrap; }
+      .pill strong { font-size:10px; white-space:nowrap; }
+      .gear-wide { display:none; }
+      .gear-short { display:inline; }
+      .brand-name { font-size:15px; }
+      .brand-tag { display:none; }
+      .brand { gap:7px; }
+      .brand-icon { width:32px;height:32px;font-size:17px; }
+      .wheel-wrap { gap:4px; }
+      .wheel-label,.pedal-note { font-size:7px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+  <div class="grain"></div>
+  <div class="hud">
+    <header class="topbar">
+      <div class="brand"><div class="brand-icon">🅿️</div><div><div class="brand-name">Parkside</div><div class="brand-tag">the grand parking club</div></div></div>
+      <div class="mission"><div class="mission-label">TODAY'S LITTLE MISSION</div><h1>Find <span id="targetName">your bay</span> ✨</h1></div>
+      <div class="right-stack">
+        <div class="pill"><small>YOUR PACE</small><strong id="speed">0 <small style="display:inline;font-size:10px">KM/H</small></strong></div>
+        <div class="pill"><small>DRIVE STATUS</small><strong id="status" class="status">Parked</strong></div>
+        <div class="pill"><small>🐔 HITS</small><strong id="chickenCount">0</strong></div>
+        <div class="pill"><small>LIVES</small><strong id="lives">♥ ♥ ♥</strong></div>
+      </div>
+    </header>
+    <footer class="bottom">
+      <div class="tips">
+        <div class="tip">🐔 <span>Three lives — every bump <b>counts</b></span></div>
+        <div class="tip"><span class="key">D</span><span class="key">R</span> <span>drive / reverse · park in the glow</span></div>
+      </div>
+      <div class="controls">
+        <div class="wheel-wrap"><div class="wheel-label">STEER</div><button class="wheel" id="wheel" aria-label="Steering wheel"><span class="wheel-hub"></span></button></div>
+        <div class="control-group">
+          <div class="drive-controls">
+            <div><div class="pedal-note">GEAR · R</div><button class="action" id="gear">↻ <span class="gear-wide">DRIVE</span><span class="gear-short">D</span></button></div>
+            <div><div class="pedal-note">HALT</div><button class="action" id="stop">■ STOP</button></div>
+            <div><div class="pedal-note">FINISH</div><button class="action" id="park">✦ PARK</button></div>
+            <div><div class="pedal-note">IGNITION</div><button class="action" id="start">▶ START</button></div>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+  <div class="parking-hint"><span id="targetBay">FIND YOUR BAY</span> · LINE UP &amp; PRESS PARK</div>
+  <div class="toast" id="toast">Easy does it! Someone's nearby.</div>
+  <div class="overlay" id="overlay">
+    <div class="card">
+      <div class="card-emoji" id="cardEmoji">🚙💨</div>
+      <div class="eyebrow" id="cardEyebrow">WELCOME TO PARKSIDE</div>
+      <h2 id="cardTitle">A spot of parking?</h2>
+      <p id="cardText">Press START to drive toward a new glowing bay. Shift to reverse with R, steer carefully, and press PARK when lined up. You have three lives; each chicken bump costs one.</p>
+      <button class="action" id="cardButton">GOT IT — PRESS START <span>→</span></button>
+    </div>
+  </div>
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+    const mount = document.querySelector('#game');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xc5e8e7);
+    scene.fog = new THREE.Fog(0xc5e8e7, 30, 65);
+    const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    mount.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xfff9ea, 0x879aab, 2.0));
+    const sun = new THREE.DirectionalLight(0xfff5dc, 3.2);
+    sun.position.set(-12, 22, 8);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -22; sun.shadow.camera.right = 22;
+    sun.shadow.camera.top = 24; sun.shadow.camera.bottom = -24;
+    sun.shadow.bias = -.0005;
+    scene.add(sun);
+
+    const mat = (color, roughness=.76) => new THREE.MeshStandardMaterial({ color, roughness });
+    const mats = {
+      asphalt: mat(0x566168,.62), concrete: mat(0xdce5dd), white: mat(0xfff7dc),
+      blue: mat(0x3684f5,.36), dark: mat(0x26374a), tire: mat(0x263139),
+      glass: new THREE.MeshStandardMaterial({color:0x9bd5e1,roughness:.2,metalness:.1}),
+      skin: mat(0xe9b58e), gray: mat(0xe5e7e3), red: mat(0xed7664),
+      flower: mat(0xf4bd62), green: mat(0x8dbd9a), grass: mat(0xb7d9a6),
+      yellow: mat(0xffca65), target: new THREE.MeshStandardMaterial({color:0x62e6b6,roughness:.5,emissive:0x148b66,emissiveIntensity:.35}),
+    };
+    const boxGeo = new THREE.BoxGeometry(1,1,1);
+    const cylGeo = new THREE.CylinderGeometry(1,1,1,16);
+    function box(parent, name, size, material, pos, cast=true) {
+      const mesh = new THREE.Mesh(boxGeo, material);
+      mesh.name = name;
+      mesh.scale.set(...size); mesh.position.set(...pos);
+      mesh.castShadow = cast; mesh.receiveShadow = true; parent.add(mesh);
+      return mesh;
+    }
+    function roundedBox(parent,name,size,material,pos,radius=.16){
+      const [width,height,depth]=size;
+      const r=Math.min(radius,width/2-.01,height/2-.01);
+      const shape=new THREE.Shape();
+      shape.moveTo(-width/2+r,-height/2);
+      shape.lineTo(width/2-r,-height/2);shape.quadraticCurveTo(width/2,-height/2,width/2,-height/2+r);
+      shape.lineTo(width/2,height/2-r);shape.quadraticCurveTo(width/2,height/2,width/2-r,height/2);
+      shape.lineTo(-width/2+r,height/2);shape.quadraticCurveTo(-width/2,height/2,-width/2,height/2-r);
+      shape.lineTo(-width/2,-height/2+r);shape.quadraticCurveTo(-width/2,-height/2,-width/2+r,-height/2);
+      const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{
+        depth:depth-.06,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.035,bevelThickness:.03,curveSegments:5
+      }),material);
+      mesh.name=name;mesh.geometry.translate(0,0,-(depth-.06)/2);mesh.position.set(...pos);
+      mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);
+      return mesh;
+    }
+    function cylinder(parent, size, material, pos, segments=16) {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(size[0],size[1],size[2],segments),material);
+      mesh.position.set(...pos); mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh);
+      return mesh;
+    }
+
+    // The parking lot is deliberately open in the middle so every obstacle is easy to read.
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(90,90), mat(0xa6c995));
+    ground.rotation.x=-Math.PI/2; ground.position.y=-.12; ground.receiveShadow=true; scene.add(ground);
+    const lot = new THREE.Mesh(new THREE.PlaneGeometry(26,30), mats.asphalt);
+    lot.rotation.x=-Math.PI/2; lot.position.y=-.08; lot.receiveShadow=true; scene.add(lot);
+    const curbMat=mat(0xc5c9b9);
+    for (const x of [-13.15,13.15]) box(scene,'curb',[.3,.28,30],curbMat,[x,.04,0],false);
+    for (const z of [-14.95,14.95]) box(scene,'curb',[26,.28,.3],curbMat,[0,.04,z],false);
+    // Parking bay markings.
+    const lineMat=mat(0xf7eed4);
+    const bays=[-10,-6,-2,2,6,10];
+    for (const x of bays) {
+      for (const z of [-10.2,10.2]) {
+        box(scene,'parking-line',[.105,.018,6.1],lineMat,[x,.025,z],false);
+      }
+    }
+    for (const z of [-13.25,-7.15,7.15,13.25]) box(scene,'parking-edge',[24,.02,.1],lineMat,[0,.026,z],false);
+    // A soft mint guide path and directional arrows.
+    const guideMat=new THREE.MeshBasicMaterial({color:0xa8ddc8,transparent:true,opacity:.2});
+    const guide=new THREE.Mesh(new THREE.PlaneGeometry(3,25),guideMat);
+    guide.rotation.x=-Math.PI/2; guide.position.set(-6,-.055,0); scene.add(guide);
+    function arrow(x,z,rotation=0){
+      const shape=new THREE.Shape();
+      shape.moveTo(0,1.15); shape.lineTo(-.55,.35); shape.lineTo(-.18,.35); shape.lineTo(-.18,-.9);
+      shape.lineTo(.18,-.9); shape.lineTo(.18,.35); shape.lineTo(.55,.35); shape.closePath();
+      const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:0xf9edcb,transparent:true,opacity:.55,side:THREE.DoubleSide}));
+      mesh.rotation.x=-Math.PI/2; mesh.rotation.z=rotation; mesh.position.set(x,.012,z); scene.add(mesh);
+    }
+    arrow(-6,5); arrow(-6,-1); arrow(1,1,Math.PI/2);
+
+    // Trees and welcoming little planters.
+    for (const [x,z] of [[-15,-11],[-15,0],[-15,11],[15,-11],[15,0],[15,11]]) {
+      cylinder(scene,[.75,.9,.42],mat(0xe0b68b),[x,.2,z],12);
+      cylinder(scene,[.14,.14,2],mat(0x956f4e),[x,1.15,z],10);
+      const crown=cylinder(scene,[1.15,.88,1.35],mat(0x74ac80),[x,2.4,z],12);
+      crown.position.x=x+.1;
+    }
+    for (const x of [-11.9,11.9]) {
+      box(scene,'hedge',[.55,.7,22],mats.grass,[x,.38,0]);
+    }
+    const lampMetal=new THREE.MeshStandardMaterial({color:0x435769,roughness:.28,metalness:.72});
+    const lampGlass=new THREE.MeshStandardMaterial({color:0xffeac2,emissive:0xffd27a,emissiveIntensity:1.6,roughness:.2});
+    for(const x of [-12.55,12.55])for(const z of [-6.5,6.5]){
+      cylinder(scene,[.22,.28,.28],lampMetal,[x,.15,z],12);
+      cylinder(scene,[.065,.09,4.1],lampMetal,[x,2.32,z],12);
+      box(scene,'lamp-head',[.48,.14,.42],lampGlass,[x,4.42,z],false);
+      const pool=new THREE.PointLight(0xffdfaa,2.2,9,2);
+      pool.position.set(x,4.1,z);scene.add(pool);
+    }
+
+    function makeCar(color, isPlayer=false) {
+      const root=new THREE.Group();
+      const bodyMat=new THREE.MeshPhysicalMaterial({color,roughness:.24,metalness:.18,clearcoat:.9,clearcoatRoughness:.2});
+      const chrome=new THREE.MeshStandardMaterial({color:0xc9d2d7,roughness:.22,metalness:.8});
+      roundedBox(root,'body',[2.05,.72,3.8],bodyMat,[0,.74,0],.22);
+      roundedBox(root,'hood',[1.96,.28,1.05],bodyMat,[0,1.07,1.15],.1);
+      roundedBox(root,'roof',[1.57,.82,1.86],bodyMat,[0,1.45,-.05],.22);
+      box(root,'windshield',[1.43,.57,.07],mats.glass,[0,1.47,.91]);
+      box(root,'rear-glass',[1.43,.55,.07],mats.glass,[0,1.47,-1.02]);
+      box(root,'front-grille',[.76,.2,.08],mats.dark,[0,.78,1.96],false);
+      box(root,'front-chrome',[1.92,.08,.13],chrome,[0,.48,1.94]);
+      box(root,'rear-chrome',[1.92,.08,.13],chrome,[0,.49,-1.94]);
+      for(const x of [-1,1]){
+        box(root,'door-handle',[.035,.07,.28],chrome,[x*1.03,1,-.12],false);
+        box(root,'side-mirror',[.25,.16,.28],bodyMat,[x*1.06,1.47,.62]);
+      }
+      const wheels=[];
+      const reverseLights=[];
+      for (const x of [-.8,.8]) {
+        box(root,'side-window',[.05,.55,1.56],mats.glass,[x,1.48,-.04]);
+        box(root,'headlight',[.42,.19,.09],mat(0xfff1b1,.25),[x*.86,.8,1.92],false);
+        box(root,'taillight',[.42,.2,.08],mat(0xff705f,.3),[x*.86,.8,-1.94],false);
+        const reverseLight=box(root,'reverse-light',[.18,.1,.045],new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:0}),[x*.82,.79,-1.99],false);
+        reverseLights.push(reverseLight.material);
+      }
+      for (const x of [-1,1]) for (const z of [-1.25,1.25]) {
+        const tire=cylinder(root,[.37,.37,.22],mats.tire,[x,.43,z],16);
+        tire.rotation.z=Math.PI/2;
+        const hub=cylinder(root,[.2,.2,.235],chrome,[x*1.01,.43,z],12);
+        hub.rotation.z=Math.PI/2;
+        wheels.push(tire,hub);
+      }
+      root.userData.wheels=wheels;
+      root.userData.reverseLights=reverseLights;
+      if (isPlayer) {
+        // A tiny driver visible through the glass.
+        const driver=mat(0xf0bc8c);
+        const head=new THREE.Mesh(new THREE.SphereGeometry(.19,16,12),driver);
+        head.position.set(-.42,1.52,.38); root.add(head);
+        box(root,'driver-shirt',[.34,.4,.3],mat(0xffd06e),[-.42,1.22,.38],false);
+        // Friendly roof beacon helps identify the player's car.
+        const beacon=cylinder(root,[.17,.17,.12],mat(0xffd15e,.35),[0,1.91,-.6],12);
+      }
+      root.userData.radius=1.18;
+      scene.add(root);
+      return root;
+    }
+
+    // Keep several empty bays available and draw the objective in a new one each run.
+    const parkingSpots=[
+      {label:'BAY 02',x:-4,z:-10.2,yaw:Math.PI},{label:'BAY 04',x:4,z:-10.2,yaw:Math.PI},
+      {label:'BAY 08',x:-4,z:10.2,yaw:0},{label:'BAY 10',x:4,z:10.2,yaw:0},
+    ];
+    let targetSpotIndex=-1,previousTargetSpot=-1,targetX=0,targetZ=0,targetYaw=Math.PI;
+    const target=new THREE.Group();
+    const pad=new THREE.Mesh(new THREE.PlaneGeometry(3.35,5.25),new THREE.MeshBasicMaterial({color:0x63e8b6,transparent:true,opacity:.24,side:THREE.DoubleSide}));
+    pad.rotation.x=-Math.PI/2; target.add(pad);
+    const glowLine=new THREE.MeshBasicMaterial({color:0x73ffd0,transparent:true,opacity:.85});
+    for (const x of [-1.65,1.65]) {
+      const stripe=new THREE.Mesh(boxGeo,glowLine);
+      stripe.scale.set(.09,.035,5.25); stripe.position.set(x,.035,0); target.add(stripe);
+    }
+    const back=new THREE.Mesh(boxGeo,glowLine); back.scale.set(3.35,.035,.09); back.position.set(0,.035,-2.62);target.add(back);
+    scene.add(target);
+    function chooseTargetSpot(){
+      const choices=parkingSpots.map((_,index)=>index).filter(index=>index!==previousTargetSpot);
+      targetSpotIndex=choices[Math.floor(Math.random()*choices.length)];
+      previousTargetSpot=targetSpotIndex;
+      const spot=parkingSpots[targetSpotIndex];
+      targetX=spot.x;targetZ=spot.z;targetYaw=spot.yaw;
+      target.position.set(targetX,.015,targetZ);
+      target.rotation.y=targetYaw===0?Math.PI:0;
+      document.querySelector('#targetName').textContent=spot.label;
+      document.querySelector('#targetBay').textContent=spot.label;
+    }
+    chooseTargetSpot();
+
+    // Parked cars form a colorful, safe-to-read perimeter.
+    const parked=[];
+    for (const [x,z,c,yaw] of [
+      [-8,-10.2,0xe97869,Math.PI],[0,-10.2,0xf2f0e2,Math.PI],[8,-10.2,0x68b995,Math.PI],
+      [-8,10.2,0xf0b95d,0],[0,10.2,0xe97869,0],[8,10.2,0xf4f0e5,0],
+      [10,0,0x72b5c6,Math.PI/2],[-10,1,0x9a8bda,-Math.PI/2]
+    ]) {
+      const car=makeCar(c); car.position.set(x,0,z);car.rotation.y=yaw;parked.push(car);
+    }
+
+    // Little 3D chickens wander through the lot; each one counts once per attempt.
+    const chickens=[];
+    const chickenWhite=mat(0xfff8e9), chickenWing=mat(0xf0dfbd), chickenYellow=mat(0xffbf45);
+    const chickenRed=mat(0xef6557), chickenEye=mat(0x293443,.35), chickenFeet=mat(0xe98e35);
+    function makeChicken(x,z,options={}) {
+      const group=new THREE.Group();
+      const body=new THREE.Mesh(new THREE.SphereGeometry(1,20,16),options.color?mat(options.color):chickenWhite);
+      body.scale.set(.39,.38,.53);body.position.set(0,.48,0);body.castShadow=true;group.add(body);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(.25,16,12),chickenWhite);
+      head.position.set(0,.82,.3);head.castShadow=true;group.add(head);
+      const wingL=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),chickenWing);
+      wingL.scale.set(.12,.2,.29);wingL.position.set(-.34,.5,-.02);group.add(wingL);
+      const wingR=wingL.clone();wingR.position.x=.34;group.add(wingR);
+      for(const side of [-1,1]){
+        const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),chickenEye);
+        eye.position.set(side*.13,.87,.51);group.add(eye);
+        const comb=new THREE.Mesh(new THREE.SphereGeometry(.085,10,8),chickenRed);
+        comb.scale.set(.8,1.2,.8);comb.position.set(side*.07,1.06,.27);group.add(comb);
+      }
+      const beak=new THREE.Mesh(new THREE.ConeGeometry(.12,.23,8),chickenYellow);
+      beak.rotation.x=Math.PI/2;beak.position.set(0,.78,.56);group.add(beak);
+      const wattle=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),chickenRed);
+      wattle.position.set(0,.65,.49);group.add(wattle);
+      for(const side of [-1,1]){
+        const feather=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),chickenWhite);
+        feather.scale.set(.8,.7,1.5);feather.position.set(side*.17,.58,-.48);group.add(feather);
+      }
+      const legL=box(group,'chicken-leg',[.07,.28,.07],chickenFeet,[-.15,.17,.04],false);
+      const legR=box(group,'chicken-leg',[.07,.28,.07],chickenFeet,[.15,.17,.04],false);
+      box(group,'chicken-foot',[.2,.06,.22],chickenFeet,[-.15,.04,.12],false);
+      box(group,'chicken-foot',[.2,.06,.22],chickenFeet,[.15,.04,.12],false);
+      group.position.set(x,0,z);scene.add(group);
+      const chicken={group,legL,legR,wingL,wingR,path:options.path||{axis:'x',min:x-2,max:x+2,speed:.55},
+        phase:Math.random()*6.2,dir:Math.random()<.5?1:-1,touching:false};
+      chickens.push(chicken);
+      return chicken;
+    }
+    makeChicken(-7.5,-4,{color:0xfff7e5,path:{axis:'x',min:-9,max:-5.2,speed:.43}});
+    makeChicken(-1.6,4.7,{color:0xf5dfb9,path:{axis:'z',min:2,max:6.5,speed:.37}});
+    makeChicken(4,-2.8,{color:0xfff7e5,path:{axis:'x',min:2.6,max:5.2,speed:.3}});
+    makeChicken(-3.8,1.2,{color:0xf5dfb9,path:{axis:'z',min:-1.6,max:4,speed:.65}});
+    makeChicken(8,3.4,{color:0xfff7e5,path:{axis:'x',min:7,max:9.4,speed:.55}});
+    makeChicken(0,-5.7,{color:0xf5dfb9,path:{axis:'x',min:-2,max:2,speed:.49}});
+
+    const player=makeCar(0x3684f5,true);
+    player.position.set(-6,0,6);
+    player.rotation.y=Math.PI;
+    const carShadow=new THREE.Mesh(new THREE.CircleGeometry(1.45,24),new THREE.MeshBasicMaterial({color:0x334557,transparent:true,opacity:.2}));
+    carShadow.rotation.x=-Math.PI/2;carShadow.position.y=.008;player.add(carShadow);
+
+    // Small distant shopfronts finish the bright, friendly neighborhood.
+    for (const [x,z,c] of [[-20,-4,0xffdb9c],[20,5,0xf2b8a6]]) {
+      const building=box(scene,'shop',[5,4,6],mat(c),[x,2,z]);
+      box(scene,'awning',[5.3,.32,1.2],mat(0xfff1d0),[x,3.3,z+2]);
+      box(scene,'shop-window',[3,.13,1.6],mats.glass,[x,2,z+3.06]);
+    }
+
+    let active=false, failed=false, won=false, speed=0, steer=0, yaw=Math.PI, elapsed=0, chickenHits=0, lives=3, gear='D';
+    const maxSpeed=1.8, reverseSpeed=1.15, maxLives=3;
+    const statusEl=document.querySelector('#status'), speedEl=document.querySelector('#speed');
+    const chickenCountEl=document.querySelector('#chickenCount'), livesEl=document.querySelector('#lives');
+    const gearButton=document.querySelector('#gear');
+    const wheel=document.querySelector('#wheel'), overlay=document.querySelector('#overlay');
+    const toast=document.querySelector('#toast');
+    let toastTimer,endCardTimer;
+    function setStatus(text,color){statusEl.textContent=text;statusEl.style.color=color;}
+    function updateChickenCount(){chickenCountEl.textContent=String(chickenHits);}
+    function updateLives(){livesEl.textContent='♥ '.repeat(lives).trim()||'0';livesEl.setAttribute('aria-label',`${lives} lives remaining`);}
+    function updateGear(){
+      gearButton.innerHTML=gear==='D'?'↻ <span class="gear-wide">DRIVE</span><span class="gear-short">D</span>':'↶ <span class="gear-wide">REVERSE</span><span class="gear-short">R</span>';
+      gearButton.setAttribute('aria-label',gear==='D'?'Switch to reverse':'Switch to drive');
+      for(const light of player.userData.reverseLights||[])light.emissiveIntensity=gear==='R'?.9:0;
+    }
+    function changeGear(){
+      gear=gear==='D'?'R':'D';updateGear();
+      if(active)setStatus(gear==='D'?'Driving':'Reversing',gear==='D'?'#3a9a70':'#b57b35');
+    }
+    updateLives();updateGear();
+    function sayToast(text){
+      toast.textContent=text;toast.classList.add('show');
+      clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),2100);
+    }
+    function setWheel(value){steer=THREE.MathUtils.clamp(value,-1,1);wheel.style.transform=`rotate(${steer*120}deg)`;}
+    function showCard(type){
+      overlay.classList.remove('hidden');
+      if(type==='intro'){
+        document.querySelector('#cardEmoji').textContent='🚙💨';
+        document.querySelector('#cardEyebrow').textContent='WELCOME TO PARKSIDE';
+        document.querySelector('#cardTitle').textContent='A spot of parking?';
+        document.querySelector('#cardText').textContent='Press START to drive toward a new glowing bay each round. Use the gear button or R key to reverse, steer into the spot, then press PARK. Each chicken bump costs one of your three lives.';
+        document.querySelector('#cardButton').innerHTML="GOT IT — PRESS START <span>→</span>";
+      } else if(type==='crash'){
+        document.querySelector('#cardEmoji').textContent='😵‍💫';
+        document.querySelector('#cardEyebrow').textContent='OOPS — DRIVE SAFELY';
+        document.querySelector('#cardTitle').textContent='A little bump!';
+        document.querySelector('#cardText').textContent='You hit a parked car or left the lot. The drive is over. Reset and try the new glowing parking bay.';
+        document.querySelector('#cardButton').textContent='TRY AGAIN';
+      } else if(type==='lives'){
+        document.querySelector('#cardEmoji').textContent='🐔💫';
+        document.querySelector('#cardEyebrow').textContent='THAT’S THREE!';
+        document.querySelector('#cardTitle').textContent='Out of chicken lives';
+        document.querySelector('#cardText').textContent=`You bumped ${chickenHits} chickens and used all three lives. A fresh parking bay is waiting for your next drive.`;
+        document.querySelector('#cardButton').textContent='TRY AGAIN';
+      } else if(type==='win'){
+        document.querySelector('#cardEmoji').textContent='🥳✨';
+        document.querySelector('#cardEyebrow').textContent='SMOOTH PARKING!';
+        document.querySelector('#cardTitle').textContent='You nailed it!';
+        document.querySelector('#cardText').textContent=`Perfectly parked in the new bay! Chicken bumps: ${chickenHits}. Lives remaining: ${lives}.`;
+        document.querySelector('#cardButton').textContent='PARK AGAIN';
+      }
+    }
+    function resetGame(){
+      clearTimeout(endCardTimer);
+      active=false;failed=false;won=false;speed=0;yaw=Math.PI;steer=0;gear='D';
+      chickenHits=0;lives=maxLives;updateChickenCount();updateLives();updateGear();
+      chickens.forEach(chicken=>chicken.touching=false);
+      chooseTargetSpot();
+      player.position.set(-6,0,6);player.rotation.y=yaw;setWheel(0);
+      setStatus('Parked','#bf7147');speedEl.innerHTML='0 <small style="display:inline;font-size:10px">KM/H</small>';
+      showCard('intro');
+    }
+    function startGame(){
+      if(failed||won)resetGame();
+      overlay.classList.add('hidden');
+      speed=0;active=true;setStatus(gear==='D'?'Driving':'Reversing',gear==='D'?'#3a9a70':'#b57b35');
+    }
+    function stopGame(){
+      if(!active)return;
+      active=false;speed=0;speedEl.innerHTML='0 <small style="display:inline;font-size:10px">KM/H</small>';
+      setStatus('Stopped','#bf7147');
+    }
+    function isParkedCorrectly(){
+      const dx=player.position.x-targetX,dz=player.position.z-targetZ;
+      const aligned=Math.abs(THREE.MathUtils.euclideanModulo(yaw-targetYaw+Math.PI,Math.PI*2)-Math.PI)<.28;
+      return Math.hypot(dx,dz)<.92&&aligned;
+    }
+    function parkGame(){
+      if(failed||won)return;
+      active=false;speed=0;speedEl.innerHTML='0 <small style="display:inline;font-size:10px">KM/H</small>';
+      if(isParkedCorrectly()){
+        won=true;setStatus('Perfect!','#33936b');showCard('win');
+      } else {
+        setStatus('Stopped','#bf7147');
+        sayToast('Not in the glowing bay yet — line up, then press PARK.');
+      }
+    }
+    function endGame(type){
+      if(!active)return;
+      active=false;failed=true;speed=0;
+      setStatus(type==='lives'?'Out of lives':'Bumped!','#d74e48');
+      speedEl.innerHTML='0 <small style="display:inline;font-size:10px">KM/H</small>';
+      sayToast(type==='lives'?'No lives left — drive over.':'Car collision! Your parking try is over.');
+      clearTimeout(endCardTimer);endCardTimer=setTimeout(()=>showCard(type),650);
+    }
+    function crash(){endGame('crash');}
+    document.querySelector('#start').addEventListener('click',startGame);
+    document.querySelector('#stop').addEventListener('click',stopGame);
+    document.querySelector('#park').addEventListener('click',parkGame);
+    gearButton.addEventListener('click',changeGear);
+    document.querySelector('#cardButton').addEventListener('click',()=>{
+      if(failed||won){resetGame();return;}
+      overlay.classList.add('hidden');
+    });
+    wheel.addEventListener('pointerdown',e=>{wheel.setPointerCapture(e.pointerId);wheel.dataset.startX=e.clientX;wheel.dataset.startSteer=steer;});
+    wheel.addEventListener('pointermove',e=>{if(wheel.hasPointerCapture(e.pointerId)){setWheel(Number(wheel.dataset.startSteer)+(e.clientX-Number(wheel.dataset.startX))/55);}});
+    wheel.addEventListener('pointerup',e=>wheel.releasePointerCapture?.(e.pointerId));
+    wheel.addEventListener('dblclick',()=>setWheel(0));
+    const keys=new Set();
+    addEventListener('keydown',e=>{
+      if(['ArrowLeft','ArrowRight','a','A','d','D',' '].includes(e.key))e.preventDefault();
+      keys.add(e.key.toLowerCase());
+      if(e.key===' '&&active)stopGame();
+      if(e.key.toLowerCase()==='r'&&!e.repeat)changeGear();
+    });
+    addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+    addEventListener('blur',()=>keys.clear());
+
+    function updateChickens(dt){
+      for(const w of chickens){
+        const p=w.path, sign=w.dir;
+        if(p.axis==='x')w.group.position.x+=sign*p.speed*dt;
+        else w.group.position.z+=sign*p.speed*dt;
+        const value=p.axis==='x'?w.group.position.x:w.group.position.z;
+        if(value>p.max||value<p.min)w.dir*=-1;
+        w.group.rotation.y=p.axis==='x'?(w.dir>0?Math.PI/2:-Math.PI/2):(w.dir>0?0:Math.PI);
+        w.phase+=dt*9;
+        const swing=Math.sin(w.phase)*.42;
+        w.legL.rotation.x=swing;w.legR.rotation.x=-swing;
+        w.wingL.rotation.z=swing*.25;w.wingR.rotation.z=-swing*.25;
+        w.group.position.y=.025+Math.max(0,Math.sin(w.phase*2))*.035;
+      }
+    }
+    function checkCollisions(){
+      const p=player.position;
+      for(const car of parked){
+        if(Math.hypot(p.x-car.position.x,p.z-car.position.z)<2.05){crash();return;}
+      }
+      for(const chicken of chickens){
+        const touching=Math.hypot(p.x-chicken.group.position.x,p.z-chicken.group.position.z)<1.35;
+        if(touching&&!chicken.touching){
+          chicken.touching=true;chicken.dir*=-1;chickenHits++;lives--;
+          updateChickenCount();updateLives();
+          sayToast(`Chicken bump! ${lives} ${lives===1?'life':'lives'} left · ${chickenHits} hit`);
+          if(lives===0){endGame('lives');return;}
+          break;
+        }
+        if(!touching)chicken.touching=false;
+      }
+      // Keep the car inside the paved lot.
+      if(Math.abs(p.x)>12.2||Math.abs(p.z)>14.2){crash();}
+    }
+    const clock=new THREE.Clock();
+    const desiredCam=new THREE.Vector3(), lookAt=new THREE.Vector3();
+    function animate(){
+      requestAnimationFrame(animate);
+      const dt=Math.min(clock.getDelta(),.04);
+      elapsed+=dt;updateChickens(dt);
+      // Make the destination shimmer gently.
+      const pulse=.68+Math.sin(elapsed*3)*.18;
+      pad.material.opacity=pulse*.34;glowLine.opacity=.65+Math.sin(elapsed*3)*.25;
+      const left=keys.has('arrowleft')||keys.has('a');
+      const right=keys.has('arrowright')||keys.has('d');
+      const keySteer=(right?1:0)-(left?1:0);
+      const targetSteer=keySteer||steer;
+      if(active){
+        const desiredSpeed=gear==='D'?maxSpeed:-reverseSpeed;
+        speed+=(desiredSpeed-speed)*(1-Math.exp(-2.8*dt));
+        yaw+=targetSteer*.58*Math.min(Math.abs(speed)/maxSpeed,1)*dt*(gear==='D'?1:-1);
+        player.rotation.y=yaw;
+        player.position.x+=Math.sin(yaw)*speed*dt;
+        player.position.z+=Math.cos(yaw)*speed*dt;
+        speedEl.innerHTML=`${Math.round(Math.abs(speed)*3.6)} <small style="display:inline;font-size:10px">KM/H</small>`;
+        for(const wheelMesh of player.userData.wheels)wheelMesh.rotation.y+=speed*dt/.37;
+        checkCollisions();
+      }
+      // Follow behind the car, with a little easing so turns feel smooth.
+      const back=new THREE.Vector3(0,6.9,-11).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+      desiredCam.set(player.position.x+back.x,player.position.y+back.y,player.position.z+back.z);
+      camera.position.lerp(desiredCam,1-Math.exp(-dt*3.5));
+      lookAt.set(player.position.x,1.0,player.position.z);
+      camera.lookAt(lookAt);
+      renderer.render(scene,camera);
+    }
+    animate();
+    addEventListener('resize',()=>{
+      camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+    });
+  </script>
+</body>
+</html>
